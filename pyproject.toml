@@ -1,0 +1,46 @@
+[project]
+name = "ai-transcriber"
+version = "0.1.0"
+description = "Windows desktop app for AI-assisted audio transcription"
+readme = "README.md"
+authors = [
+    { name = "Jemuel Banag", email = "banagjemueld@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "av>=19.0.2",
+    "customtkinter>=6.0.0",
+    "faster-whisper>=1.2.1",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "python-docx>=1.2.0",
+    "soundcard>=0.4.6",
+    "sounddevice>=0.5.6",
+]
+
+[project.scripts]
+ai-transcriber = "ai_transcriber.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

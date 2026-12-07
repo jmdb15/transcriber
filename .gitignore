@@ -1,0 +1,27 @@
+# --- Python ------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- secrets -----------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- user data (default lives in %LOCALAPPDATA%, never in the repo) -----
+recordings/
+transcripts/
+models/
+*.log
+
+# --- build output ------------------------------------------------------
+build/
+dist/
+*.spec
+
+# local scratch files
+.tmp-*
