@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from ..core.exceptions import ExportError
 from ..core.logging import get_logger
@@ -22,6 +23,7 @@ MIN_CUE_SECONDS = 0.20
 class ExportFormat(StrEnum):
     TXT = "txt"
     DOCX = "docx"
+    PDF = "pdf"
     SRT = "srt"
 
 
@@ -142,6 +144,77 @@ def _write_docx(
         ) from exc
 
 
+def _write_pdf(
+    path: Path,
+    result: TranscriptResult,
+    *,
+    title: str,
+    include_timestamps: bool,
+) -> None:
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    except Exception as exc:  # pragma: no cover - import guard
+        raise ExportError(f"reportlab unavailable: {exc}") from exc
+
+    def paragraph(text: str, style: ParagraphStyle) -> Paragraph:
+        return Paragraph(escape(text).replace("\n", "<br/>"), style)
+
+    styles = getSampleStyleSheet()
+    body = ParagraphStyle("Body", parent=styles["BodyText"], fontSize=11, leading=16)
+    meta_style = ParagraphStyle(
+        "Meta", parent=styles["BodyText"], fontSize=8, leading=11, textColor="#666666"
+    )
+    stamp = result.created_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    engine = result.provider + (f" / {result.model}" if result.model else "")
+    story: list[object] = [
+        Paragraph(escape(title), styles["Title"]),
+        Spacer(1, 4),
+        paragraph(f"Transcribed {stamp} · {engine}", meta_style),
+        Spacer(1, 14),
+    ]
+
+    if include_timestamps and result.segments:
+        for segment in normalise_segments(result.segments):
+            cue = escape(segment.text).replace("\n", "<br/>")
+            story.append(Paragraph(f"<b>[{_clock(segment.start)}]</b> {cue}", body))
+            story.append(Spacer(1, 5))
+    else:
+        for block in result.text.split("\n\n"):
+            if block.strip():
+                story.append(paragraph(block.strip(), body))
+                story.append(Spacer(1, 8))
+
+    if result.uncertain_segments:
+        story.append(Spacer(1, 8))
+        story.append(
+            paragraph(
+                f"Review needed: {len(result.uncertain_segments)} segment(s) were "
+                "low-confidence. Check them against the audio before delivery.",
+                meta_style,
+            )
+        )
+
+    try:
+        document = SimpleDocTemplate(
+            str(path),
+            pagesize=A4,
+            leftMargin=20 * mm,
+            rightMargin=20 * mm,
+            topMargin=20 * mm,
+            bottomMargin=20 * mm,
+            title=title,
+        )
+        document.build(story)
+    except Exception as exc:
+        raise ExportError(
+            f"could not write {path}: {exc}",
+            user_message="The PDF could not be saved; is it open in another program?",
+        ) from exc
+
+
 def export_transcript(
     result: TranscriptResult,
     path: Path,
@@ -166,6 +239,8 @@ def export_transcript(
         target.write_text(render_srt(result.segments), "utf-8")
     elif resolved is ExportFormat.DOCX:
         _write_docx(target, result, title=heading, include_timestamps=include_timestamps)
+    elif resolved is ExportFormat.PDF:
+        _write_pdf(target, result, title=heading, include_timestamps=include_timestamps)
     else:  # pragma: no cover - ExportFormat is closed
         raise ExportError(f"unsupported format: {fmt}")
 

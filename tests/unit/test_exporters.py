@@ -118,4 +118,14 @@ def test_suggested_filename_is_safe() -> None:
 
 def test_unknown_format_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
-        export_transcript(_result(), tmp_path / "x.pdf", fmt="pdf")
+        export_transcript(_result(), tmp_path / "x.xml", fmt="xml")
+
+
+def test_export_pdf_is_readable(tmp_path: Path) -> None:
+    from pypdf import PdfReader
+
+    target = export_transcript(_result(), tmp_path / "out.pdf", fmt=ExportFormat.PDF, title="Notes")
+    assert target.stat().st_size > 0
+    text = "".join(page.extract_text() or "" for page in PdfReader(str(target)).pages)
+    assert "Hello there." in text
+    assert "Notes" in text
